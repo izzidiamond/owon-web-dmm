@@ -1,0 +1,12 @@
+{
+  "name": "owon-web-dmm",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "description": "Interfaz web BLE para multímetros Owon B35T / B35T+",
+  "type": "module",
+  "scripts": {
+    "start": "python3 -m http.server 8737 --bind 127.0.0.1",
+    "test": "node --test"
+  }
+}

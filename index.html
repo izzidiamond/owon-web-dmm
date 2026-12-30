@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Web DMM Logger</title>
+  <meta name="description" content="Lectura, registro y control de multímetros Owon B35T y B35T+ por Bluetooth">
+  <meta name="theme-color" content="#14171a">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="vendor/uplot/uPlot.min.css">
+  <link rel="stylesheet" href="css/app.css">
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <header>
+    <h1>Web DMM Logger</h1>
+    <div id="status" data-state="disconnected" role="status">
+      <i aria-hidden="true"></i><strong id="status-label">Desconectado</strong> <span id="status-detail"></span>
+    </div>
+    <div class="row">
+      <label class="protocol"><span>Protocolo</span>
+        <select id="protocol" aria-label="Protocolo">
+          <option value="auto">Auto-detectar</option>
+          <option value="14">B35T (14 bytes)</option>
+          <option value="6">B35T+ (6 bytes)</option>
+        </select>
+      </label>
+      <button id="connect-any" class="link">No aparece mi equipo</button>
+      <button id="reconnect" hidden>Reconectar</button>
+      <button id="connect" class="primary">Conectar multímetro</button>
+      <button id="disconnect" hidden>Desconectar</button>
+    </div>
+  </header>
+
+  <main>
+    <p id="demo" class="banner" hidden>Modo demo: los datos son simulados, no provienen de un multímetro.</p>
+    <div id="unsupported" class="banner error" hidden>
+      <strong>Este navegador no tiene Web Bluetooth activo.</strong>
+      <span data-reason="flag">Usá Chrome o Edge. En Chrome para Linux: abrí
+      <code>chrome://flags/#enable-experimental-web-platform-features</code>, elegí <em>Enabled</em> y reiniciá el navegador.</span>
+      <span data-reason="insecure">El Bluetooth solo funciona si la página se abre por <code>https://</code> o desde <code>localhost</code>.</span>
+      <span data-reason="ios">Los navegadores de iPhone y iPad no lo permiten. Probá desde Android o una computadora.</span>
+      Mientras tanto podés probar la <a href="?demo=14">demo</a>.
+    </div>
+    <div id="notice" role="alert" hidden><span id="notice-text"></span><button id="notice-close" class="small" aria-label="Cerrar aviso">✕</button></div>
+
+    <div class="top">
+      <section id="display" class="panel" aria-label="Lectura actual">
+        <div class="flags">
+          <span data-flag="auto">AUTO</span><span data-flag="hold">HOLD</span><span data-flag="rel">REL △</span>
+          <span data-flag="min">MIN</span><span data-flag="max">MAX</span><span data-flag="ol">OL</span>
+          <span data-flag="lowBat">BATERÍA BAJA</span>
+        </div>
+        <div class="reading">
+          <span class="mode" data-el="mode"></span>
+          <span class="value" data-el="value">----</span>
+          <span class="unit" data-el="unit"></span>
+        </div>
+        <div class="bar" data-el="bar" role="meter" aria-label="Barra analógica" aria-valuemin="0" aria-valuemax="60" aria-valuenow="0"></div>
+        <div class="foot"><span data-el="func"></span><span data-el="notice" class="warn"></span><span data-el="model"></span></div>
+      </section>
+
+      <div class="side">
+        <section class="panel">
+          <div class="head"><h2>Estadísticas</h2><button id="stats-reset" class="small">Reset Stats</button></div>
+          <dl id="stats">
+            <div><dt>Mínimo</dt><dd data-stat="min">—</dd></div>
+            <div><dt>Máximo</dt><dd data-stat="max">—</dd></div>
+            <div><dt>Promedio</dt><dd data-stat="mean">—</dd></div>
+            <div><dt>Muestras</dt><dd data-stat="count">0</dd></div>
+          </dl>
+        </section>
+        <section class="panel">
+          <h2>Control remoto</h2>
+          <div class="keys">
+            <button data-key="select">SELECT</button><button data-key="range">RANGE</button><button data-key="auto">AUTO</button>
+            <button data-key="hold">HOLD</button><button data-key="rel">REL △</button><button data-key="hz">Hz/Duty</button>
+            <button data-key="minmax">MIN/MAX</button><button data-key="minmaxOff">Salir MIN/MAX</button><button data-key="light">Luz</button>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <section id="chart" class="panel">
+      <div class="head">
+        <h2 id="chart-title">En vivo</h2>
+        <button id="chart-live" class="small" hidden>Volver a en vivo</button>
+      </div>
+      <div class="row tools">
+        <span id="rec-state" data-state="idle">Sin grabar</span>
+        <button id="rec-start" class="rec">Iniciar grabación</button>
+        <button id="rec-pause" hidden>Pausar</button>
+        <button id="rec-stop" class="primary" hidden>Detener y guardar</button>
+        <button id="rec-clear">Limpiar</button>
+        <label title="0 guarda todas las tramas">Guardar cada <input id="rec-interval" type="number" min="0" step="1" value="0"> s <small>(0 = todas)</small></label>
+      </div>
+      <div class="row tools">
+        <label>Magnitud <select data-quantity></select></label>
+        <label><input type="checkbox" data-follow checked> Auto-scroll</label>
+        <label>Ventana
+          <select data-window>
+            <option value="60">1 min</option><option value="300" selected>5 min</option><option value="1800">30 min</option><option value="0">Todo</option>
+          </select>
+        </label>
+        <label>Eje X
+          <select data-axis><option value="elapsed">Transcurrido</option><option value="clock">Hora</option></select>
+        </label>
+        <button data-reset class="small">Restablecer zoom</button>
+        <small class="hint-mouse">Rueda o arrastre: zoom · Shift + arrastre: mover</small>
+        <small class="hint-touch">Un dedo: mover · Dos dedos: zoom · Toque: ver valor</small>
+      </div>
+      <p data-empty class="empty">El gráfico aparece con la primera medición.</p>
+      <div data-plot hidden></div>
+    </section>
+
+    <section id="sessions" class="panel">
+      <h2>Sesiones guardadas</h2>
+      <p data-empty class="empty">Todavía no hay sesiones. Iniciá una grabación para crear la primera.</p>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>Nombre</th><th>Inicio</th><th>Duración</th><th>Muestras</th><th>Unidades</th><th>Modelo</th><th>Estado</th><th>Acciones</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="memory" class="panel" hidden>
+      <h2>Memoria interna del equipo <small>(experimental, B35T+)</small></h2>
+      <div class="row">
+        <button id="mem-read">Descargar memoria</button>
+        <label>Medir cada <input id="mem-interval" type="number" min="1" step="1" value="1"> s</label>
+        <label>Cantidad <input id="mem-count" type="number" min="1" max="10000" step="1" value="1000"></label>
+        <button id="mem-start">Grabar en el equipo</button>
+        <span id="mem-status"></span>
+      </div>
+    </section>
+
+    <details id="console" class="panel" open>
+      <summary><h2>Consola de diagnóstico</h2> <span data-count>0 tramas</span> <span data-rate></span></summary>
+      <div class="row tools">
+        <button data-pause aria-pressed="false" class="small">Pausar</button>
+        <button data-clear class="small">Limpiar</button>
+        <button data-capture class="small">Descargar captura</button>
+      </div>
+      <div class="scroll frames" tabindex="0">
+        <table>
+          <thead><tr><th>Hora</th><th>Intervalo</th><th>Bytes</th><th>Hexadecimal</th><th>Decodificado</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </details>
+  </main>
+</body>
+</html>
