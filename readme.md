@@ -23,7 +23,7 @@ Funciona también con los **B35T viejos (trama de 14 bytes, chip FS9922)**.
 | Sistema | Navegador | Estado |
 |---|---|---|
 | Linux | Chrome, con un flag (ver abajo) | Probado |
-| Android | Chrome | Debería funcionar; falta probarlo en un teléfono |
+| Android | Chrome | Probado |
 | Windows, macOS | Chrome, Edge | Debería funcionar; sin probar |
 | iPhone, iPad | — | No: sus navegadores no permiten Web Bluetooth |
 
